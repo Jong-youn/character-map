@@ -1,0 +1,33 @@
+FROM node:20-alpine AS base
+RUN corepack enable pnpm
+
+FROM base AS dependencies
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json ./apps/api/
+COPY packages/types/package.json ./packages/types/
+COPY packages/database/package.json ./packages/database/
+RUN pnpm install --frozen-lockfile
+
+FROM base AS build
+WORKDIR /app
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=dependencies /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=dependencies /app/packages/types/node_modules ./packages/types/node_modules
+COPY --from=dependencies /app/packages/database/node_modules ./packages/database/node_modules
+COPY . .
+RUN pnpm --filter @character-map/database generate
+RUN pnpm --filter @character-map/api build
+
+FROM base AS production
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/apps/api/dist ./apps/api/dist
+COPY --from=build /app/packages/database ./packages/database
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=dependencies /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=dependencies /app/packages/database/node_modules ./packages/database/node_modules
+
+EXPOSE 3001
+CMD ["node", "apps/api/dist/index.js"]
+

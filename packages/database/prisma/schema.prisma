@@ -1,0 +1,70 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Book {
+  id            String         @id @default(uuid())
+  title         String
+  author        String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  
+  characters    Character[]
+  relationships Relationship[]
+
+  @@map("books")
+}
+
+model Character {
+  id             String   @id @default(uuid())
+  bookId         String
+  name           String
+  fullName       String?
+  nickname       String?
+  traits         String?
+  pages          String[] // Array of page numbers/ranges
+  notes          String?
+  color          String?  // For faction/group coloring (hex color)
+  hierarchyLevel Int?     // For hierarchical visualization
+  metadata       Json?    // Flexible field for additional data
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  book                  Book           @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  relationshipsAsA      Relationship[] @relation("CharacterA")
+  relationshipsAsB      Relationship[] @relation("CharacterB")
+
+  @@index([bookId])
+  @@map("characters")
+}
+
+model Relationship {
+  id               String   @id @default(uuid())
+  bookId           String
+  characterAId     String
+  characterBId     String
+  relationshipType String   // e.g., "모녀", "친구", "동료"
+  isHierarchical   Boolean  @default(false) // For parent-child, boss-employee relationships
+  description      String?
+  metadata         Json?    // Flexible field for additional data
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  
+  book         Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  characterA   Character @relation("CharacterA", fields: [characterAId], references: [id], onDelete: Cascade)
+  characterB   Character @relation("CharacterB", fields: [characterBId], references: [id], onDelete: Cascade)
+
+  @@index([bookId])
+  @@index([characterAId])
+  @@index([characterBId])
+  @@map("relationships")
+}
+
